@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  name          String?
+  email         String   @unique
+  passwordHash  String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  connectedAccounts ConnectedAccount[]
+  messages          Message[]
+  conversations     Conversation[]
+  websiteVisitors   WebsiteVisitor[]
+  autoReplySettings AutoReplySettings?
+}
+
+model ConnectedAccount {
+  id           String    @id @default(uuid())
+  userId       String
+  platform     String    // meta_whatsapp, meta_instagram, meta_facebook, gmail, outlook, telegram, website
+  accessToken  String?
+  refreshToken String?
+  expiresAt    DateTime?
+  details      Json?     // Platform-specific data (page IDs, phone numbers, etc.)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([platform])
+}
+
+model Message {
+  id          String   @id @default(uuid())
+  userId      String
+  channel     String   // whatsapp, instagram, facebook, telegram, website, email
+  externalId  String?  // Platform-specific message ID
+  senderId    String
+  senderName  String?
+  senderAvatar String?
+  content     String
+  messageType String   @default("text") // text, image, video, audio, file
+  direction   String   // incoming, outgoing
+  timestamp   DateTime @default(now())
+  rawPayload  Json?    // Original platform payload
+  
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([conversationId])
+  @@index([channel])
+  @@index([timestamp])
+}
+
+model Conversation {
+  id             String    @id @default(uuid())
+  userId         String
+  channel        String
+  participantId  String
+  participantName String?
+  lastMessageAt  DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([userId])
+  @@index([channel])
+  @@index([lastMessageAt])
+}
+
+model WebsiteVisitor {
+  id         String   @id @default(uuid())
+  userId     String
+  sessionId  String   @unique
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
+}
+
+model AutoReplySettings {
+  id      String  @id @default(uuid())
+  userId  String  @unique
+  enabled Boolean @default(false)
+  rules   Json?
+  tone    String  @default("professional")
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
